@@ -1,49 +1,43 @@
-
 package main
 
 import (
+	"bufio"
 	"fmt"
-	"io/ioutil"
 	"os"
-	"path/filepath"
 	"strings"
 )
 
 func main() {
-	dir := "."
-	if len(os.Args) > 1 {
-		dir = os.Args[1]
+	if len(os.Args) < 2 {
+		fmt.Println("Usage: code-compressor <file>")
+		return
 	}
-	files := 0
-	lines := 0
-	var sizes []int64
-	filepath.Walk(dir, func(p string, info os.FileInfo, err error) error {
-		if err != nil || info.IsDir() {
-			return nil
-		}
-		if strings.HasPrefix(info.Name(), ".") {
-			return nil
-		}
-		files++
-		lines += countLines(p)
-		sizes = append(sizes, info.Size())
-		return nil
-	})
-	fmt.Printf("files=%d lines=%d size=%d\n", files, lines, sum(sizes))
-}
-
-func countLines(p string) int {
-	b, err := ioutil.ReadFile(p)
+	f, err := os.Open(os.Args[1])
 	if err != nil {
-		return 0
+		fmt.Println("Error:", err)
+		return
 	}
-	return strings.Count(string(b), "\n") + 1
-}
-
-func sum(xs []int64) int64 {
-	var s int64
-	for _, x := range xs {
-		s += x
+	defer f.Close()
+	scanner := bufio.NewScanner(f)
+	original := 0
+	compressed := 0
+	removed := 0
+	for scanner.Scan() {
+		line := scanner.Text()
+		original += len(line)
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" || strings.HasPrefix(trimmed, "//") || strings.HasPrefix(trimmed, "#") {
+			removed++
+			continue
+		}
+		compressed += len(trimmed)
 	}
-	return s
+	fmt.Println("Code Compressor Report")
+	fmt.Println("======================")
+	fmt.Printf("Original size:    %d bytes\n", original)
+	fmt.Printf("Compressed size:  %d bytes\n", compressed)
+	fmt.Printf("Lines removed:    %d (blanks/comments)\n", removed)
+	if original > 0 {
+		fmt.Printf("Compression:      %.1f%%\n", float64(compressed)/float64(original)*100)
+	}
 }
